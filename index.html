@@ -3884,7 +3884,9 @@
                 body.querySelectorAll('[data-cap-expand-x]').forEach(el => {
                     width = Math.max(width, Math.ceil(el.getBoundingClientRect().left + el.scrollWidth));
                 });
-                const estHeight = Math.max(root.scrollHeight, body.scrollHeight) + extra + 600;
+                const detailEl = document.getElementById('detailLedgerView');
+                const includeCounter = !!(detailEl && !detailEl.classList.contains('hidden') && document.getElementById('cashCounterSection'));
+                const estHeight = Math.max(root.scrollHeight, body.scrollHeight) + extra + 600 + (includeCounter ? 520 : 0);
 
                 let scale = Math.min(2, window.devicePixelRatio > 1 ? 2 : 1.5);
                 scale = Math.min(scale, 16000 / estHeight, 16000 / width, Math.sqrt(16000000 / (width * estHeight)));
@@ -3927,6 +3929,25 @@
                             el.style.backdropFilter = 'none';
                             el.style.webkitBackdropFilter = 'none';
                         });
+
+                        // Đưa bảng đếm tiền (đang nổi/ẩn) xuống cuối báo cáo trong ảnh chụp
+                        const cSec = doc.getElementById('cashCounterSection');
+                        const cMain = doc.getElementById('detailLedgerView');
+                        if (cSec && cMain && !cMain.classList.contains('hidden')) {
+                            cSec.classList.add('open');
+                            cSec.style.cssText = 'position:static;display:block;width:auto;max-height:none;box-shadow:none;opacity:1;';
+                            const cBody = cSec.querySelector('.counter-body');
+                            if (cBody) { cBody.style.overflow = 'visible'; cBody.style.maxHeight = 'none'; }
+                            const cHandle = cSec.querySelector('.counter-drag-handle');
+                            if (cHandle) cHandle.style.cursor = 'default';
+                            const cClose = cSec.querySelector('#closeCounterBtn');
+                            if (cClose) cClose.style.display = 'none';
+                            const cReset = cSec.querySelector('#resetCounterBtn');
+                            if (cReset) cReset.style.display = 'none';
+                            cMain.appendChild(cSec);
+                        } else if (cSec) {
+                            cSec.style.display = 'none';
+                        }
 
                         // Ẩn lớp phủ cố định (thông báo, huy hiệu lưu, hộp thoại)
                         doc.querySelectorAll('#toastContainer, #dbStatusBadge, .no-capture').forEach(el => { el.style.display = 'none'; });
