@@ -451,9 +451,9 @@
                 </div>
 
                 <!-- Full-page Screenshot Button -->
-                <button id="screenshotBtn" type="button" title="Chụp toàn bộ báo cáo từ đầu đến cuối trang" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 active:scale-[0.99] transition">
-                    <i class="fa-solid fa-camera"></i>
-                    <span class="hidden md:inline">Chụp báo cáo</span>
+                <button id="screenshotBtn" type="button" title="Sao chép toàn bộ báo cáo dạng hình ảnh để dán vào Zalo, Telegram, Word..." class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 active:scale-[0.99] transition">
+                    <i class="fa-regular fa-copy"></i>
+                    <span class="hidden md:inline">Sao chép hình ảnh</span>
                 </button>
 
                 <!-- Common Print Button -->
@@ -3832,7 +3832,7 @@
         async function captureFullPageScreenshot() {
             const btn = document.getElementById('screenshotBtn');
             if (typeof html2canvas === 'undefined') {
-                showToast('Không tải được thư viện chụp ảnh. Vui lòng kiểm tra kết nối mạng.', 'warning');
+                showToast('Không tải được thư viện tạo ảnh. Vui lòng kiểm tra kết nối mạng.', 'warning');
                 return;
             }
             const icon = btn.querySelector('i');
@@ -4004,19 +4004,33 @@
 
                 const blob = await new Promise(resolve => out.toBlob(resolve, 'image/png'));
                 if (!blob) throw new Error('Không tạo được ảnh');
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                const stamp = (typeof currentDate === 'string' && currentDate) ? currentDate : new Date().toISOString().slice(0, 10);
-                a.href = url;
-                a.download = 'bao-cao-thu-chi-' + stamp + '.png';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
-                showToast('Đã chụp toàn bộ báo cáo và tải ảnh về máy.', 'success');
+                let copied = false;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        copied = true;
+                    }
+                } catch (clipErr) {
+                    console.warn('Không thể sao chép vào clipboard, chuyển sang tải ảnh:', clipErr);
+                }
+                if (copied) {
+                    showToast('Đã sao chép báo cáo dạng hình ảnh. Bạn có thể dán (Ctrl+V) vào nơi cần gửi.', 'success');
+                } else {
+                    // Dự phòng: trình duyệt không cho sao chép ảnh -> tải về máy
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    const stamp = (typeof currentDate === 'string' && currentDate) ? currentDate : new Date().toISOString().slice(0, 10);
+                    a.href = url;
+                    a.download = 'bao-cao-thu-chi-' + stamp + '.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    showToast('Trình duyệt không hỗ trợ sao chép ảnh, đã tải ảnh về máy.', 'warning');
+                }
             } catch (err) {
                 console.error(err);
-                showToast('Chụp báo cáo thất bại: ' + (err && err.message ? err.message : err), 'warning');
+                showToast('Sao chép hình ảnh thất bại: ' + (err && err.message ? err.message : err), 'warning');
             } finally {
                 marked.forEach(el => { el.removeAttribute('data-cap-expand'); el.removeAttribute('data-cap-expand-x'); el.removeAttribute('data-cap-empty'); });
                 btn.disabled = false;
