@@ -102,6 +102,33 @@
             box-shadow: inset 0 0 0 2px #ca8a04;
         }
 
+
+        /* Popup tổng các ô đang bôi đen */
+        #selSumPopup {
+            position: fixed;
+            z-index: 9999;
+            display: none;
+            min-width: 170px;
+            max-width: 280px;
+            padding: 8px 10px;
+            background: #0f172a;
+            color: #f8fafc;
+            border-radius: 10px;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+            font-size: 12px;
+            line-height: 1.4;
+            pointer-events: none;
+        }
+        #selSumPopup .ssp-head { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+        #selSumPopup .ssp-row { display: flex; justify-content: space-between; gap: 14px; }
+        #selSumPopup .ssp-row span:first-child { color: #cbd5e1; }
+        #selSumPopup .ssp-row span:last-child { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+        #selSumPopup .ssp-total {
+            margin-top: 5px; padding-top: 5px;
+            border-top: 1px solid #334155;
+            color: #34d399;
+        }
+
         /* Excel-like multi-cell range selection */
         #gridBody.is-range-selecting .grid-input::selection {
             background: transparent;
@@ -3145,12 +3172,80 @@
             updateGridSelectionUI();
         }
 
+
+        // --- POPUP TỔNG CÁC Ô ĐANG BÔI ĐEN (chỉ hiện khi chọn từ 2 dòng trở lên) ---
+        function getSelSumPopup() {
+            let p = document.getElementById('selSumPopup');
+            if (!p) {
+                p = document.createElement('div');
+                p.id = 'selSumPopup';
+                document.body.appendChild(p);
+            }
+            return p;
+        }
+
+        function hideSelSumPopup() {
+            const p = document.getElementById('selSumPopup');
+            if (p) p.style.display = 'none';
+        }
+
+        function positionSelSumPopup() {
+            const p = document.getElementById('selSumPopup');
+            if (!p || p.style.display === 'none' || !gridSelection.end) return;
+            const endInp = document.querySelector(
+                `#gridBody input.grid-input[data-row="${gridSelection.end.row}"][data-col="${gridSelection.end.col}"]`
+            );
+            const td = endInp?.parentElement;
+            if (!td) return;
+            const r = td.getBoundingClientRect();
+            const pw = p.offsetWidth, ph = p.offsetHeight;
+            const vw = window.innerWidth, vh = window.innerHeight;
+            let left = r.right + 8;
+            let top = r.bottom + 6;
+            if (left + pw > vw - 8) left = Math.max(8, r.left - pw - 8);
+            if (top + ph > vh - 8) top = Math.max(8, r.top - ph - 6);
+            p.style.left = left + 'px';
+            p.style.top = top + 'px';
+        }
+
+        function updateSelSumPopup() {
+            const sel = getNormalizedSelection();
+            // Chỉ hiện khi bôi đen từ 2 dòng trở lên
+            if (!sel || sel.maxRow - sel.minRow < 1) { hideSelSumPopup(); return; }
+
+            const rowCount = sel.maxRow - sel.minRow + 1;
+            let grand = 0;
+            const rowsHtml = [];
+            for (let c = sel.minCol; c <= sel.maxCol; c++) {
+                let sum = 0;
+                for (let r = sel.minRow; r <= sel.maxRow; r++) {
+                    sum += parseNumber(state.rows[r]?.[c]);
+                }
+                grand += sum;
+                rowsHtml.push(
+                    `<div class="ssp-row"><span>${COLUMN_LABELS[c] ?? ('Cột ' + (c + 1))}</span><span>${formatNumber(sum)}</span></div>`
+                );
+            }
+            const p = getSelSumPopup();
+            const multiCol = sel.maxCol > sel.minCol;
+            p.innerHTML =
+                `<div class="ssp-head">Σ ${rowCount} dòng × ${sel.maxCol - sel.minCol + 1} cột</div>` +
+                rowsHtml.join('') +
+                (multiCol ? `<div class="ssp-row ssp-total"><span>Tổng cộng</span><span>${formatNumber(grand)}</span></div>` : '');
+            p.style.display = 'block';
+            positionSelSumPopup();
+        }
+
+        window.addEventListener('scroll', positionSelSumPopup, true);
+        window.addEventListener('resize', positionSelSumPopup);
+
         function updateGridSelectionUI() {
             const tbody = document.getElementById('gridBody');
             if (!tbody) return;
 
             const multi = isMultiCellSelected();
             tbody.classList.toggle('is-range-selecting', multi);
+            updateSelSumPopup();
 
             tbody.querySelectorAll('td.cell-selected').forEach(td => {
                 td.classList.remove('cell-selected', 'sel-top', 'sel-bottom', 'sel-left', 'sel-right');
